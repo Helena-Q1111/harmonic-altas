@@ -84,13 +84,13 @@ GlobalSoundArchive document:
 
 ![homepage](documentation/home.png)
 
-/list/slug - page for showing specific shopping list
+/map - showing the map with all current users, and playing the harmony sound
 
 ![map](documentation/map.png)
 
-/list/slug - page for showing specific shopping list
+/archive - showing the harmony and position history of the past day of all users, dragged with a bar 
 
-![archive](documentation/map-archive.png)
+![archive](documentation/archive.png)
 
 ## Site map
 
@@ -142,12 +142,12 @@ GlobalSoundArchive document:
 2. [tone.js](https://tonejs.github.io/docs/15.1.22/index.html)
  – web-audio synthesis engine.
 
-[OpenWeatherAPI](https://openweathermap.org/api)
+3. [OpenWeatherAPI](https://openweathermap.org/api)
  – environmental data for sound mapping.
 
-[TailWind CSS](https://tailwindcss.com/)
+4. [TailWind CSS](https://tailwindcss.com/)
  – responsive design system.
 
-[socket.io](https://socket.io/docs/v4/tutorial/introduction)
+5. [socket.io](https://socket.io/docs/v4/tutorial/introduction)
  – for real-time user updates and sound blending
 

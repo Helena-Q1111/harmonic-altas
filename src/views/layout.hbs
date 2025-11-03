@@ -2,15 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Harmonic Atlas</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"
-  />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" />
 
   <style>
+    @keyframes fade-in {
+      0% {
+        opacity: 0;
+        transform: translateY(-20px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-in {
+      animation: fade-in 0.6s ease-out;
+    }
     #map {
       filter: invert(100%) grayscale(100%) brightness(1) contrast(1.6);
       border-radius: 1rem;
@@ -46,22 +57,38 @@
 </head>
 
 <body class="bg-black text-white font-light tracking-wide">
-  <header class="flex justify-between px-8 py-4 text-lg">
-    <a href="/" class="hover:text-gray-300">Home</a>
+  <header class="flex justify-between items-center px-6 py-4 text-lg">
+    <a href="/" class="hover:text-gray-300">Harmonic Atlas</a>
+
+    {{#if user}}
+      <div class="flex items-center gap-4">
+        <span class="text-gray-400 text-sm hidden sm:inline">Welcome, {{user.username}}</span>
+        <a href="/logout" class="text-gray-300 hover:text-white transition">Logout</a>
+      </div>
+    {{else}}
+      <div class="flex gap-4 text-sm">
+        <a href="/login" class="text-gray-300 hover:text-white transition">Login</a>
+        <a href="/register" class="text-gray-300 hover:text-white transition">Register</a>
+      </div>
+    {{/if}}
   </header>
 
-  <main class="p-8">
+  <main class="p-4 sm:p-8">
     {{{body}}}
   </main>
 
   <script>
     document.addEventListener('mousemove', (e) => {
-      const trail = document.createElement('div');
-      trail.className = 'cursor-trail';
-      trail.style.left = e.pageX + 'px';
-      trail.style.top = e.pageY + 'px';
-      document.body.appendChild(trail);
-      setTimeout(() => trail.remove(), 600);
+    const trail = document.createElement('div');
+    trail.className = 'cursor-trail';
+    trail.style.left = `${e.clientX}px`;
+    trail.style.top = `${e.clientY}px`;
+
+    document.body.appendChild(trail);
+    setTimeout(() => trail.remove(), 600);
+    });
+    window.addEventListener('scroll', () => {
+      document.querySelectorAll('.cursor-trail').forEach(t => t.remove());
     });
   </script>
 </body>

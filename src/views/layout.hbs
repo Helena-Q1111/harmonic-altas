@@ -3,14 +3,66 @@
 <head>
   <meta charset="UTF-8">
   <title>Harmonic Atlas</title>
+
   <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"
+  />
+
+  <style>
+    #map {
+      filter: invert(100%) grayscale(100%) brightness(1) contrast(1.6);
+      border-radius: 1rem;
+      box-shadow: 0 0 20px rgba(255, 255, 255, 0.15);
+      transition: filter 0.5s ease;
+    }
+
+    #map:hover {
+      filter: invert(100%) grayscale(100%) brightness(1.1) contrast(1.5);
+    }
+
+    .cursor-trail {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 8px;
+      height: 8px;
+      background: white;
+      border-radius: 50%;
+      pointer-events: none;
+      filter: blur(3px);
+      opacity: 0.8;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      animation: fadeOut 0.6s ease forwards;
+    }
+
+    @keyframes fadeOut {
+      from { opacity: 0.8; transform: scale(1); }
+      to { opacity: 0; transform: scale(0.3); }
+    }
+  </style>
 </head>
+
 <body class="bg-black text-white font-light tracking-wide">
   <header class="flex justify-between px-8 py-4 text-lg">
     <a href="/" class="hover:text-gray-300">Home</a>
   </header>
+
   <main class="p-8">
     {{{body}}}
   </main>
+
+  <script>
+    document.addEventListener('mousemove', (e) => {
+      const trail = document.createElement('div');
+      trail.className = 'cursor-trail';
+      trail.style.left = e.pageX + 'px';
+      trail.style.top = e.pageY + 'px';
+      document.body.appendChild(trail);
+      setTimeout(() => trail.remove(), 600);
+    });
+  </script>
 </body>
 </html>

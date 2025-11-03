@@ -1,0 +1,47 @@
+
+<div id="map" style="width: 80vw; height: 60vh; border-radius: 12px; margin: auto; margin-top: 2em;"></div>
+<div style="text-align:center; margin-top: 1em;">
+  <button id="playSound" style="padding: 10px 20px; border-radius: 8px; background-color: #fff; color: #333; border: none; cursor: pointer;">
+    🎵 Generate My Sound
+  </button>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+<script src="https://unpkg.com/tone@latest/build/Tone.js"></script>
+
+<script>
+  const map = L.map('map').setView([40.7, -74.0], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+  let userMarker = null;
+
+  document.getElementById("playSound").addEventListener("click", async () => {
+    try {
+      const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject));
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+
+      if (!userMarker) {
+        userMarker = L.marker([lat, lon]).addTo(map);
+        map.setView([lat, lon], 8);
+      }
+
+      const res = await fetch(`/api/sound-profile?lat=${lat}&lon=${lon}`);
+      const profile = await res.json();
+      console.log("Got sound profile:", profile);
+
+      await Tone.start();
+      playSound(profile);
+    } catch (err) {
+      console.error(err);
+      alert("Location or sound failed.");
+    }
+  });
+
+  function playSound(profile) {
+    const synth = new Tone.Synth({ oscillator: profile.oscillator });
+    const filter = new Tone.Filter(profile.filterFreq, "lowpass");
+    const reverb = new Tone.Reverb({ wet: profile.reverb });
+    synth.chain(filter, reverb, Tone.Destination);
+    synth.triggerAttack(profile.freq);
+  }
+</script>

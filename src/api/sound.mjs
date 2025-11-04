@@ -46,7 +46,7 @@ export function buildSoundProfile(weatherData) {
   const oscillatorType = weatherCodeToOsc(weather.code);
   const reverb = humidityToReverb(weather.humidity);
   const filterFreq = hourToFilter(time.hourLocal);
-  const pan = Math.sin(location.lon / 180 * Math.PI);
+  const pan = 0.5;
 
   return {
     freq,

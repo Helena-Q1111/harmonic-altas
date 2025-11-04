@@ -1,5 +1,5 @@
 import "./config.mjs";
-import "./db.mjs";
+import { SoundProfile } from "./db.mjs";
 import express from "express";
 import session from "express-session";
 import path from "path";
@@ -38,8 +38,92 @@ app.use((req, res, next) => {
 });
 
 
-app.get("/", (req, res) => res.render("index", { title: "Home" }));
-app.get("/map", (req, res) => res.render("map", { title: "Global Sound Map" }));
+app.get("/", async (req, res) => {
+  try {
+    const lat = 40.73;
+    const lon = -73.99;
+
+    const weather = await getWeatherCurrent({ lat, lon });
+    const profile = buildSoundProfile(weather);
+
+    if (req.session.user) {
+      const newSound = new SoundProfile({
+        user: req.session.user._id,
+        location: { lat, lon },
+        environment: {
+          condition: weather.weather.text,
+          temperature: weather.weather.tempC
+        },
+        sound: {
+          freq: profile.freq,
+          timbre: profile.oscillator.type,
+          reverb: profile.reverb,
+          filterFreq: profile.filterFreq,
+          pan: profile.pan
+        }
+      });
+      await newSound.save();
+      console.log(`SoundProfile saved for ${req.session.user.username}`);
+    }
+    const note = freqToNote(profile.freq.toFixed(0));
+
+    const date = new Date(weather.time.localtime);
+    const formattedDate = date.toLocaleDateString("en-US", { year: "numeric", month: "2-digit", day: "2-digit" });
+    const formattedTime = date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+
+    res.render("index", {
+      profile: {
+        freq: profile.freq,
+        timbre: profile.oscillator.type,
+        reverb: profile.reverb,
+        filterFreq: profile.filterFreq,
+        pan: profile.pan
+      },
+      noteName: note,
+      city: weather.location.name,
+      region: weather.location.region,
+      condition: weather.weather.text,
+      tempLow: (weather.weather.tempC - 2).toFixed(1),
+      tempHigh: (weather.weather.tempC + 2).toFixed(1),
+    });
+
+  } catch (err) {
+    console.error("home render error:", err);
+    res.render("index", { error: "Unable to load data." });
+  }
+  });
+
+function freqToNote(f) {
+  const notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const noteNum = 12 * (Math.log(f / 440) / Math.log(2)) + 69;
+  const noteIndex = Math.round(noteNum) % 12;
+  const octave = Math.floor(Math.round(noteNum) / 12) - 1;
+  return `${notes[noteIndex]}${octave}`;
+}
+
+app.get("/map", async (req, res) => {
+  try {
+    const lat = 40.73;
+    const lon = -73.99;
+    const weather = await getWeatherCurrent({ lat, lon });
+    const profile = buildSoundProfile(weather);
+
+    res.render("map", { 
+      title: "Global Sound Map",
+      profile: {
+        freq: profile.freq,
+        timbre: profile.oscillator.type,
+        reverb: profile.reverb,
+        filterFreq: profile.filterFreq,
+        pan: profile.pan
+      }
+    });
+  } catch (err) {
+    console.error("map render error:", err);
+    res.render("map", { title: "Global Sound Map", error: "Unable to load default sound." });
+  }
+});
+
 app.get("/archive", (req, res) => res.render("archive", { title: "Archive" }));
 
 app.get("/register", (req, res) => {

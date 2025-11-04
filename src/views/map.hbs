@@ -1,8 +1,14 @@
+<div id="map"
+     style="width: 80vw; height: 60vh; border-radius: 12px; margin: auto; margin-top: 2em;"></div>
 
-<div id="map" style="width: 80vw; height: 60vh; border-radius: 12px; margin: auto; margin-top: 2em;"></div>
-<div style="text-align:center; margin-top: 1em;">
-  <button id="playSound" style="padding: 10px 20px; border-radius: 8px; background-color: #fff; color: #333; border: none; cursor: pointer;">
-    🎵 Generate My Sound
+<div style="text-align:center; margin-top: 2em;">
+  <button id="joinBtn"
+          style="padding: 12px 28px; border-radius: 12px;
+                 background-color: white; color: black;
+                 font-size: 1.1em; letter-spacing: 1px;
+                 border: none; cursor: pointer;
+                 transition: 0.3s;">
+    🎵 Click to Join the Harmony
   </button>
 </div>
 
@@ -10,13 +16,24 @@
 <script src="https://unpkg.com/tone@latest/build/Tone.js"></script>
 
 <script>
-  const map = L.map('map').setView([40.7, -74.0], 5);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-  let userMarker = null;
+  const map = L.map('map').setView([40.7, -74.0], 4);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,}).addTo(map);
 
-  document.getElementById("playSound").addEventListener("click", async () => {
+  let synth = null;
+  let userMarker = null;
+  const joinBtn = document.getElementById("joinBtn");
+
+  joinBtn.addEventListener("click", async () => {
     try {
-      const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject));
+      joinBtn.disabled = true;
+      joinBtn.textContent = "Loading your harmony...";
+
+      await Tone.start();
+      console.log("🔊 Audio context started");
+
+      const pos = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject)
+      );
       const lat = pos.coords.latitude;
       const lon = pos.coords.longitude;
 
@@ -27,21 +44,36 @@
 
       const res = await fetch(`/api/sound-profile?lat=${lat}&lon=${lon}`);
       const profile = await res.json();
-      console.log("Got sound profile:", profile);
+      console.log("🎵 Received sound profile:", profile);
 
-      await Tone.start();
-      playSound(profile);
+      playContinuousTone(profile);
+
+      joinBtn.textContent = "You are part of the harmony ✨";
+      joinBtn.style.opacity = "0.6";
+
     } catch (err) {
-      console.error(err);
-      alert("Location or sound failed.");
+      console.error("Failed to start harmony:", err);
+      joinBtn.textContent = "Try Again";
+      joinBtn.disabled = false;
     }
   });
 
-  function playSound(profile) {
-    const synth = new Tone.Synth({ oscillator: profile.oscillator });
+  function playContinuousTone(profile) {
+    if (synth) synth.dispose();
+
+    synth = new Tone.Synth({
+      oscillator: { type: profile.oscillator?.type || profile.timbre },
+      envelope: { attack: 1.0, decay: 0.2, sustain: 0.8, release: 3.0 }
+    });
+
     const filter = new Tone.Filter(profile.filterFreq, "lowpass");
-    const reverb = new Tone.Reverb({ wet: profile.reverb });
-    synth.chain(filter, reverb, Tone.Destination);
+    const reverb = new Tone.Reverb({ wet: profile.reverb, decay: 2 });
+    const pan = new Tone.Panner(profile.pan);
+
+    synth.chain(filter, reverb, pan, Tone.Destination);
     synth.triggerAttack(profile.freq);
+
   }
+
+  window.addEventListener("beforeunload", () => synth?.triggerRelease());
 </script>

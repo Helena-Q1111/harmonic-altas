@@ -1,6 +1,83 @@
-<div class="text-center mt-24">
-  <h1 class="text-4xl mb-8 font-light">Harmonic Atlas</h1>
-  <a href="/map" class="px-6 py-3 bg-white/10 rounded hover:bg-white/20 transition">
-    Enter the Sound Map
-  </a>
-</div>
+<section class="flex flex-col items-center justify-center min-h-[80vh] text-center px-6 md:px-12 space-y-12 animate-fade-in">
+  {{#if error}}
+    <p class="text-red-400">{{error}}</p>
+  {{else}}
+    <div class="flex flex-col md:flex-row items-center justify-center gap-20">
+      
+      <div class="flex flex-col items-center space-y-8">
+        <h1 class="text-2xl font-light">Welcome! You are assigned</h1>
+
+        <div class="text-5xl font-bold my-2">
+          {{profile.freq}} Hz
+          <div class="text-lg font-light text-gray-400">{{noteName}}</div>
+        </div>
+
+        <a href="/map"
+           class="mt-4 px-8 py-3 bg-white text-black rounded-full hover:bg-gray-300 transition text-base tracking-wide">
+          join the harmony
+        </a>
+      </div>
+
+      <div class="flex flex-col items-center md:items-start text-left">
+        <div
+          class="bg-white/10 backdrop-blur-md border border-white/20
+                 rounded-2xl px-6 py-4 shadow-lg
+                 w-64 text-gray-100 font-light transition-all duration-500
+                 sm:w-72 sm:text-center md:text-left">
+          <p id="live-time" class="text-sm text-gray-300 mb-2"></p>
+          <p class="text-base font-semibold text-white">{{city}}, {{region}}</p>
+          <div class="mt-1 text-sm text-gray-300 mb-2">
+            <p>{{condition}}</p>
+            <p>{{tempLow}}°C to {{tempHigh}}°C</p>
+          </div>
+        </div>
+
+        <div class="mt-6 w-64 sm:w-72 text-gray-200 leading-relaxed md:text-left sm:text-center text-sm">
+          <h2 class="text-white text-base font-medium mb-2">About This Atlas</h2>
+          <p>
+            People join from all over the world for a harmony.
+            Each of your voice is customized with location, time, weather, etc.
+          </p>
+        </div>
+      </div>
+    </div>
+  {{/if}}
+</section>
+
+<script src="https://unpkg.com/tone@latest/build/Tone.js"></script>
+<script>
+  const timeEl = document.getElementById("live-time");
+  function updateTime() {
+    const now = new Date();
+    timeEl.textContent = now.toLocaleString("en-US", {
+      month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit"
+    });
+  }
+  updateTime();
+  setInterval(updateTime, 1000);
+
+  window.addEventListener("DOMContentLoaded", async () => {
+    const profile = {
+      freq: {{profile.freq}},
+      timbre: "{{profile.timbre}}",
+      reverb: {{profile.reverb}},
+      filterFreq: {{profile.filterFreq}},
+      pan: {{profile.pan}}
+    };
+
+    await Tone.start();
+    const synth = new Tone.Synth({
+      oscillator: { type: profile.timbre },
+      envelope: { attack: 1.2, decay: 0.2, sustain: 0.8, release: 3.5 }
+    });
+
+    const filter = new Tone.Filter(profile.filterFreq, "lowpass");
+    const reverb = new Tone.Reverb({ wet: profile.reverb });
+    const panner = new Tone.Panner(profile.pan);
+    synth.chain(filter, reverb, panner, Tone.Destination);
+    synth.triggerAttack(profile.freq);
+
+    window.addEventListener("beforeunload", () => synth.triggerRelease());
+    console.log("🎵 Playing:", profile);
+  });
+</script>

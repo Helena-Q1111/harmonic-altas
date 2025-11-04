@@ -8,7 +8,7 @@ https://github.com/nyu-csci-ua-0467-001-002-fall-2025/final-project-Helena-Q1111
 Special Instructions for Using Form (or Login details if auth is part of your project)
 ---
 The app requires user registration and login before accessing the map.
-Use any username of length > 2 and password of length > 8 to create an account.
+Use any username of length > 2 and password of length > 4 to create an account.
 After logging in, you’ll be redirected to the Global Sound Map, which sonifies your current location.
 
 URL for form 

@@ -13,7 +13,7 @@ After logging in, you’ll be redirected to the Global Sound Map, which sonifies
 
 URL for form 
 ---
-(TODO: add link to a functioning form; this will likely be `your-repo-name.onrender.com`)
+https://final-project-helena-q1111.onrender.com/ (don't know why but it seems to 502 from time to time)
 
 URL for form result
 ---
@@ -23,7 +23,6 @@ URL for form result
 
 /map → visualizes real-time user location on Leaflet map
 
-/api/sound-profile → returns JSON with sound frequency, timbre, and environmental data derived from WeatherAPI
 
 URL to github that shows line of code where research topic(s) are used / implemented
 --- 
@@ -31,7 +30,7 @@ URL to github that shows line of code where research topic(s) are used / impleme
 
 ![Leaflet.js interactive map —](./src/routes/map.mjs)
 
-![Tone.js audio generation —](./src/routes/sound.mjs)
+![Tone.js audio generation —](./src/api/sound.mjs)
 
 ![WeatherAPI integration —](./src/api/weather.mjs)
 

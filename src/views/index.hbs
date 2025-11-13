@@ -8,7 +8,7 @@
         <h1 class="text-2xl font-light">Welcome! You are assigned</h1>
 
         <div class="text-5xl font-bold my-2">
-          {{profile.freq}} Hz
+          <span id="freq-display">{{profile.freq}} Hz</span>
           <div class="text-lg font-light text-gray-400">{{noteName}}</div>
         </div>
 
@@ -56,28 +56,76 @@
   updateTime();
   setInterval(updateTime, 1000);
 
+  const freqDisplay = document.getElementById("freq-display");
+  const noteDisplay = document.getElementById("note-display");
+  const cityDisplay = document.getElementById("city-display");
+  const weatherDisplay = document.getElementById("weather-display");
+
+  function freqToNoteName(f) {
+    const notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const noteNum = 12 * (Math.log(f / 440) / Math.log(2)) + 69;
+    const noteIndex = Math.round(noteNum) % 12;
+    const octave = Math.floor(Math.round(noteNum) / 12) - 1;
+    return `${notes[noteIndex]}${octave}`;
+  }
+
   window.addEventListener("DOMContentLoaded", async () => {
-    const profile = {
-      freq: {{profile.freq}},
-      timbre: "{{profile.timbre}}",
-      reverb: {{profile.reverb}},
-      filterFreq: {{profile.filterFreq}},
-      pan: {{profile.pan}}
-    };
+    let synth = null;
 
-    await Tone.start();
-    const synth = new Tone.Synth({
-      oscillator: { type: profile.timbre },
-      envelope: { attack: 1.2, decay: 0.2, sustain: 0.8, release: 3.5 }
+    try {
+      const pos = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject)
+      );
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+
+      const res = await fetch(`/api/sound-profile?lat=${lat}&lon=${lon}`);
+      if (!res.ok) throw new Error("sound profile request failed");
+      const data = await res.json();
+
+      const profile = data.profile;
+      const weather = data.weather;
+
+      console.log("🎵 Loaded unified profile:", data);
+
+      if (freqDisplay) {
+        freqDisplay.textContent = `${profile.freq.toFixed(1)} Hz`;
+      }
+      if (noteDisplay) {
+        noteDisplay.textContent = data.noteName || freqToNoteName(profile.freq);
+      }
+      if (cityDisplay) {
+        cityDisplay.textContent = `${data.city}, ${data.region}`;
+      }
+      if (weatherDisplay) {
+        weatherDisplay.innerHTML = `
+          <p>${weather.weather.text}</p>
+          <p>${(weather.weather.tempC - 2).toFixed(1)}°C to ${(weather.weather.tempC + 2).toFixed(1)}°C</p>
+        `;
+      }
+
+      await Tone.start();
+      synth = new Tone.Synth({
+        oscillator: { type: profile.oscillator?.type || "sine" },
+        envelope: { attack: 1.2, decay: 0.2, sustain: 0.8, release: 3.5 }
+      });
+
+      const filter = new Tone.Filter(profile.filterFreq, "lowpass");
+      const reverb = new Tone.Reverb({ wet: profile.reverb });
+      const panner = new Tone.Panner(profile.pan);
+
+      synth.chain(filter, reverb, panner, Tone.Destination);
+      synth.triggerAttack(profile.freq);
+
+      console.log("🎵 Playing:", profile.freq);
+
+    } catch (err) {
+      console.error("Failed to load sound profile:", err);
+      if (freqDisplay) freqDisplay.textContent = "Location or API error";
+    }
+
+    window.addEventListener("beforeunload", () => {
+      if (synth) synth.triggerRelease();
     });
-
-    const filter = new Tone.Filter(profile.filterFreq, "lowpass");
-    const reverb = new Tone.Reverb({ wet: profile.reverb });
-    const panner = new Tone.Panner(profile.pan);
-    synth.chain(filter, reverb, panner, Tone.Destination);
-    synth.triggerAttack(profile.freq);
-
-    window.addEventListener("beforeunload", () => synth.triggerRelease());
-    console.log("🎵 Playing:", profile);
   });
 </script>

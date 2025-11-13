@@ -14,6 +14,8 @@
 
 <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
 <script src="https://unpkg.com/tone@latest/build/Tone.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+
 
 <script>
   const map = L.map('map').setView([40.7, -74.0], 4);
@@ -22,6 +24,8 @@
   let synth = null;
   let userMarker = null;
   const joinBtn = document.getElementById("joinBtn");
+  const socket = io();
+  let activeMarkers = {};
 
   joinBtn.addEventListener("click", async () => {
     try {
@@ -29,13 +33,17 @@
       joinBtn.textContent = "Loading your harmony...";
 
       await Tone.start();
-      console.log("🔊 Audio context started");
+      console.log("Audio context started");
 
-      const pos = await new Promise((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject)
-      );
-      const lat = pos.coords.latitude;
-      const lon = pos.coords.longitude;
+      let lat = {{#if lastProfile}}{{lastProfile.lat}}{{else}}null{{/if}};
+      let lon = {{#if lastProfile}}{{lastProfile.lon}}{{else}}null{{/if}};
+      if (!lat || !lon) {
+        const pos = await new Promise((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject)
+        );
+        lat = pos.coords.latitude;
+        lon = pos.coords.longitude;
+      }
 
       if (!userMarker) {
         userMarker = L.marker([lat, lon]).addTo(map);
@@ -44,9 +52,16 @@
 
       const res = await fetch(`/api/sound-profile?lat=${lat}&lon=${lon}`);
       const profile = await res.json();
-      console.log("🎵 Received sound profile:", profile);
+      console.log("Received sound profile:", profile);
 
       playContinuousTone(profile);
+
+      socket.emit("join-harmony", {
+        username: "{{user.username}}",
+        lat, lon,
+        freq: profile.freq,
+        timbre: profile.timbre
+      });
 
       joinBtn.textContent = "You are part of the harmony ✨";
       joinBtn.style.opacity = "0.6";
@@ -75,5 +90,30 @@
 
   }
 
+  window.addEventListener("beforeunload", () => synth?.triggerRelease());
+
+  socket.on("update-harmony", (activeUsers) => {
+
+    for (let id in activeMarkers) {
+      if (!activeUsers.find(u => u.id === id)) {
+        map.removeLayer(activeMarkers[id]);
+        delete activeMarkers[id];
+      }
+    }
+    activeUsers.forEach(u => {
+      if (!activeMarkers[u.id]) {
+        const marker = L.circleMarker([u.lat, u.lon], {
+          radius: 8,
+          color: "#000000",
+          fillColor: "#696969",
+          fillOpacity: 0.9,
+          weight: 2
+        }).addTo(map);
+        marker._path.style.filter = "drop-shadow(0 0 6px rgba(255,255,255,0.8))";
+        marker._path.style.animation = "pulse 2s ease-in-out infinite";
+        activeMarkers[u.id] = marker;
+      }
+    });
+  });
   window.addEventListener("beforeunload", () => synth?.triggerRelease());
 </script>

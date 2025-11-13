@@ -8,9 +8,13 @@ import { engine } from "express-handlebars";
 import { getWeatherCurrent } from "./api/weather.mjs";
 import { buildSoundProfile } from "./api/sound.mjs";
 import * as auth from "./auth.mjs";
+import { Server } from "socket.io";
+import http from "http";
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
 
 app.engine("hbs", engine({ extname: ".hbs", defaultLayout: "layout", layoutsDir: path.join(__dirname, "views") })); 
 app.set("view engine", "hbs"); 
@@ -40,11 +44,27 @@ app.use((req, res, next) => {
 
 app.get("/", async (req, res) => {
   try {
-    const lat = 40.73;
-    const lon = -73.99;
+    const last = req.session.lastProfile;
 
-    const weather = await getWeatherCurrent({ lat, lon });
-    const profile = buildSoundProfile(weather);
+    if (!last) {
+      return res.render("index", {
+        profile: {
+          freq: "",
+          timbre: "",
+          reverb: "",
+          filterFreq: "",
+          pan: ""
+        },
+        noteName: "",
+        city: "Your City",
+        region: "",
+        condition: "",
+        tempLow: "",
+        tempHigh: ""
+      });
+    }
+
+    const { lat, lon, profile, weather } = last;
 
     if (req.session.user) {
       const newSound = new SoundProfile({
@@ -55,7 +75,7 @@ app.get("/", async (req, res) => {
           temperature: weather.weather.tempC
         },
         sound: {
-          freq: profile.freq,
+          freq: profile.freq.toFixed(2),
           timbre: profile.oscillator.type,
           reverb: profile.reverb,
           filterFreq: profile.filterFreq,
@@ -73,7 +93,7 @@ app.get("/", async (req, res) => {
 
     res.render("index", {
       profile: {
-        freq: profile.freq,
+        freq: profile.freq.toFixed(2),
         timbre: profile.oscillator.type,
         reverb: profile.reverb,
         filterFreq: profile.filterFreq,
@@ -91,38 +111,33 @@ app.get("/", async (req, res) => {
     console.error("home render error:", err);
     res.render("index", { error: "Unable to load data." });
   }
-  });
+});
 
-function freqToNote(f) {
-  const notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-  const noteNum = 12 * (Math.log(f / 440) / Math.log(2)) + 69;
-  const noteIndex = Math.round(noteNum) % 12;
-  const octave = Math.floor(Math.round(noteNum) / 12) - 1;
-  return `${notes[noteIndex]}${octave}`;
-}
+function freqToNote(f) { 
+  const notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]; 
+  const noteNum = 12 * (Math.log(f / 440) / Math.log(2)) + 69; 
+  const noteIndex = Math.round(noteNum) % 12; 
+  const octave = Math.floor(Math.round(noteNum) / 12) - 1; 
+  return `${notes[noteIndex]}${octave}`; }
 
 app.get("/map", async (req, res) => {
   try {
-    const lat = 40.73;
-    const lon = -73.99;
-    const weather = await getWeatherCurrent({ lat, lon });
-    const profile = buildSoundProfile(weather);
+    const last = req.session.lastProfile;
+    const lat = last?.lat ?? 40.73;
+    const lon = last?.lon ?? -73.99;
+    const weather = last.weather;
+    const profile = last.profile;
 
     res.render("map", { 
       title: "Global Sound Map",
-      profile: {
-        freq: profile.freq,
-        timbre: profile.oscillator.type,
-        reverb: profile.reverb,
-        filterFreq: profile.filterFreq,
-        pan: profile.pan
-      }
+      lastProfile: { lat, lon, profile, weather }
     });
   } catch (err) {
     console.error("map render error:", err);
     res.render("map", { title: "Global Sound Map", error: "Unable to load default sound." });
   }
 });
+
 
 app.get("/archive", (req, res) => res.render("archive", { title: "Archive" }));
 
@@ -178,16 +193,71 @@ app.get("/api/sound-profile", async (req, res) => {
   try {
     const lat = parseFloat(req.query.lat);
     const lon = parseFloat(req.query.lon);
+
     const weather = await getWeatherCurrent({ lat, lon });
     const profile = buildSoundProfile(weather);
-    res.json(profile);
+
+    req.session.lastProfile = {
+      lat, lon,
+      profile,
+      weather
+    };
+    await req.session.save();
+
+    if (req.session.user) {
+      const newSound = new SoundProfile({
+        user: req.session.user._id,
+        location: { lat, lon },
+        environment: {
+          condition: weather.weather.text,
+          temperature: weather.weather.tempC
+        },
+        sound: {
+          freq: profile.freq,
+          timbre: profile.oscillator.type,
+          reverb: profile.reverb,
+          pan: profile.pan,
+          filterFreq: profile.filterFreq
+        }
+      });
+      await newSound.save();
+    }
+
+    const noteName = freqToNote(profile.freq);
+
+    res.json({
+      lat,
+      lon,
+      profile,
+      weather,
+      noteName,
+      city: weather.location.name,
+      region: weather.location.region
+    });
   } catch (err) {
     console.error("sound-profile error:", err);
     res.status(500).json({ error: "failed to generate sound profile" });
   }
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Harmonic Atlas running on port 3000`);
+
+
+let activeUsers = [];
+
+io.on("connection", (socket) => {
+  console.log("🔌 new user connected");
+
+  socket.on("join-harmony", (userData) => {
+    activeUsers.push({ id: socket.id, ...userData });
+    io.emit("update-harmony", activeUsers);
+  });
+
+  socket.on("disconnect", () => {
+    activeUsers = activeUsers.filter(u => u.id !== socket.id);
+    io.emit("update-harmony", activeUsers);
+  });
 });
+
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log(`Listening on ${PORT}`));

@@ -1,24 +1,34 @@
 function latLonToFreq(lat, lon) {
-  const minFreq = 65.41;  // C2
-  const maxFreq = 2093.0; // C7
+  const baseFreq = 65.41;
+  const scale = [0, 2, 4, 5, 7, 9, 11];
+  const octaveSpan = 20;
+  const totalOctaves = 5;
 
-  let n = (Math.sin(lat * 0.5) + Math.cos(lon * 0.5) + 2) / 4; // 0–1
+  let lonAbs = (lon + 180) % 360;
 
-  const latFrac = Math.abs(lat % 1);
-  const lonFrac = Math.abs(lon % 1);
-  const microJitter = (Math.sin(latFrac * 100) + Math.cos(lonFrac * 100)) * 0.02; // ±2%
-  n = Math.min(1, Math.max(0, n + microJitter));
+  let segment = Math.floor(lonAbs / octaveSpan);
+  let inSegment = (lonAbs % octaveSpan) / octaveSpan;
+  if (segment % 2 === 1) inSegment = 1 - inSegment;
 
-  const cMajor = [0, 2, 4, 5, 7, 9, 11]; 
-  const steps = 60; // roughly 5 octaves
-  const index = Math.floor(n * steps);
-  const octave = Math.floor(index / cMajor.length);
-  const degree = cMajor[index % cMajor.length];
+  let octave = segment % totalOctaves;
+
+  const lonFracStr = Math.abs(lon).toString().split(".")[1] || "0";
+  const lonDigits = lonFracStr.slice(0, 6).padEnd(6, "0"); 
+  const lonVal = parseInt(lonDigits) || 0;
+  const degreeIndex = lonVal % 7;
+  const degree = scale[degreeIndex];
+
+  const jitter = Math.sin(lat * 10) * 0.03; // ±3%
+  octave += 2;
+
+  if (octave > totalOctaves) octave = totalOctaves;
+
   const semitone = octave * 12 + degree;
+  const freq = baseFreq * Math.pow(2, semitone / 12) * (1 + jitter);
 
-  const freq = 65.41 * Math.pow(2, semitone / 12); // 65.41 = C2
-  return Math.min(maxFreq, freq);
+  return Math.min(2093.0, Math.max(baseFreq, freq));
 }
+
 
 
 function weatherCodeToOsc(code) {

@@ -19,7 +19,7 @@
 
 <script>
   const map = L.map('map').setView([40.7, -74.0], 4);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,}).addTo(map);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
 
   let synth = null;
   let userMarker = null;
@@ -37,6 +37,7 @@
 
       let lat = {{#if lastProfile}}{{lastProfile.lat}}{{else}}null{{/if}};
       let lon = {{#if lastProfile}}{{lastProfile.lon}}{{else}}null{{/if}};
+
       if (!lat || !lon) {
         const pos = await new Promise((resolve, reject) =>
           navigator.geolocation.getCurrentPosition(resolve, reject)
@@ -51,16 +52,17 @@
       }
 
       const res = await fetch(`/api/sound-profile?lat=${lat}&lon=${lon}`);
-      const profile = await res.json();
-      console.log("Received sound profile:", profile);
+      const data = await res.json();
+      console.log("Received sound profile:", data);
 
+      const profile = data.profile;
       playContinuousTone(profile);
 
       socket.emit("join-harmony", {
         username: "{{user.username}}",
         lat, lon,
         freq: profile.freq,
-        timbre: profile.timbre
+        timbre: profile.oscillator?.type || "sine"
       });
 
       joinBtn.textContent = "You are part of the harmony ✨";
@@ -77,7 +79,7 @@
     if (synth) synth.dispose();
 
     synth = new Tone.Synth({
-      oscillator: { type: profile.oscillator?.type || profile.timbre },
+      oscillator: { type: profile.oscillator?.type || "sine" },
       envelope: { attack: 1.0, decay: 0.2, sustain: 0.8, release: 3.0 }
     });
 
@@ -87,13 +89,11 @@
 
     synth.chain(filter, reverb, pan, Tone.Destination);
     synth.triggerAttack(profile.freq);
-
   }
 
   window.addEventListener("beforeunload", () => synth?.triggerRelease());
 
   socket.on("update-harmony", (activeUsers) => {
-
     for (let id in activeMarkers) {
       if (!activeUsers.find(u => u.id === id)) {
         map.removeLayer(activeMarkers[id]);
@@ -115,5 +115,4 @@
       }
     });
   });
-  window.addEventListener("beforeunload", () => synth?.triggerRelease());
 </script>

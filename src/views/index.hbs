@@ -9,7 +9,7 @@
 
         <div class="text-5xl font-bold my-2">
           <span id="freq-display">{{profile.freq}} Hz</span>
-          <div class="text-lg font-light text-gray-400">{{noteName}}</div>
+          <div id="note-display" class="text-lg font-light text-gray-400"> approximately {{noteName}}</div>
         </div>
 
         <a href="/map"
@@ -25,8 +25,8 @@
                  w-64 text-gray-100 font-light transition-all duration-500
                  sm:w-72 sm:text-center md:text-left">
           <p id="live-time" class="text-sm text-gray-300 mb-2"></p>
-          <p class="text-base font-semibold text-white">{{city}}, {{region}}</p>
-          <div class="mt-1 text-sm text-gray-300 mb-2">
+          <p id="city-display" class="text-base font-semibold text-white">{{city}}, {{region}}</p>
+          <div id="weather-display" class="mt-1 text-sm text-gray-300 mb-2">
             <p>{{condition}}</p>
             <p>{{tempLow}}°C to {{tempHigh}}°C</p>
           </div>

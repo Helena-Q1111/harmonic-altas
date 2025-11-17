@@ -17,7 +17,7 @@
 <script src="/socket.io/socket.io.js"></script>
 
 
-<script>
+<script> 
   const map = L.map('map').setView([40.7, -74.0], 4);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
 
@@ -26,6 +26,7 @@
   const joinBtn = document.getElementById("joinBtn");
   const socket = io();
   let activeMarkers = {};
+  let remoteSynths = {};
 
   joinBtn.addEventListener("click", async () => {
     try {
@@ -62,7 +63,10 @@
         username: "{{user.username}}",
         lat, lon,
         freq: profile.freq,
-        timbre: profile.oscillator?.type || "sine"
+        timbre: profile.oscillator?.type || "sine",
+        pan: profile.pan,
+        reverb: profile.reverb,
+        filterFreq: profile.filterFreq
       });
 
       joinBtn.textContent = "You are part of the harmony ✨";
@@ -94,25 +98,46 @@
   window.addEventListener("beforeunload", () => synth?.triggerRelease());
 
   socket.on("update-harmony", (activeUsers) => {
-    for (let id in activeMarkers) {
-      if (!activeUsers.find(u => u.id === id)) {
-        map.removeLayer(activeMarkers[id]);
-        delete activeMarkers[id];
-      }
+
+  for (let id in remoteSynths) {
+    if (!activeUsers.find(u => u.id === id)) {
+      remoteSynths[id].synth.triggerRelease();
+      remoteSynths[id].synth.dispose();
+
+      map.removeLayer(remoteSynths[id].marker);
+      delete remoteSynths[id];
     }
-    activeUsers.forEach(u => {
-      if (!activeMarkers[u.id]) {
-        const marker = L.circleMarker([u.lat, u.lon], {
-          radius: 8,
-          color: "#000000",
-          fillColor: "#696969",
-          fillOpacity: 0.9,
-          weight: 2
-        }).addTo(map);
-        marker._path.style.filter = "drop-shadow(0 0 6px rgba(255,255,255,0.8))";
-        marker._path.style.animation = "pulse 2s ease-in-out infinite";
-        activeMarkers[u.id] = marker;
-      }
+  }
+
+  activeUsers.forEach(u => {
+    if (u.id === socket.id) return;
+    if (remoteSynths[u.id]) return;
+
+    const marker = L.circleMarker([u.lat, u.lon], {
+      radius: 8,
+      color: "#000000",
+      fillColor: "#b3b3b3",
+      fillOpacity: 0.9,
+      weight: 2
+    }).addTo(map);
+
+    marker._path.style.filter = "drop-shadow(0 0 6px rgba(255,255,255,0.7))";
+    marker._path.style.animation = "pulse 2s ease-in-out infinite";
+
+    const synth = new Tone.Synth({
+      oscillator: { type: u.timbre || "sine" },
+      envelope: { attack: 1.0, decay: 0.2, sustain: 0.8, release: 3.0 }
     });
+
+    const filter = new Tone.Filter(u.filterFreq || 800, "lowpass");
+    const reverb = new Tone.Reverb({ wet: u.reverb || 0.2, decay: 2 });
+    const pan = new Tone.Panner(u.pan || 0);
+
+    synth.chain(filter, reverb, pan, Tone.Destination);
+    synth.triggerAttack(u.freq);
+
+    remoteSynths[u.id] = { synth, marker };
   });
+});
+
 </script>

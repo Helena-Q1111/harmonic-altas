@@ -13,21 +13,23 @@ function latLonToFreq(lat, lon) {
   let octave = segment % totalOctaves;
 
   const lonFracStr = Math.abs(lon).toString().split(".")[1] || "0";
-  const lonDigits = lonFracStr.slice(0, 6).padEnd(6, "0"); 
+  const lonDigits = lonFracStr.slice(0, 6).padEnd(6, "0");
   const lonVal = parseInt(lonDigits) || 0;
   const degreeIndex = lonVal % 7;
   const degree = scale[degreeIndex];
 
-  const jitter = Math.sin(lat * 10) * 0.03; // ±3%
-  octave += 2;
+  const jitterCents = Math.sin(lat * 10) * 10; 
 
+  octave += 2;
   if (octave > totalOctaves) octave = totalOctaves;
 
   const semitone = octave * 12 + degree;
-  const freq = baseFreq * Math.pow(2, semitone / 12) * (1 + jitter);
+
+  const freq = baseFreq * Math.pow(2, (semitone * 100 + jitterCents) / 1200);
 
   return Math.min(2093.0, Math.max(baseFreq, freq));
 }
+
 
 
 

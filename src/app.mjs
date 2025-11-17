@@ -245,10 +245,22 @@ app.get("/api/sound-profile", async (req, res) => {
 let activeUsers = [];
 
 io.on("connection", (socket) => {
-  console.log("🔌 new user connected");
+  console.log("new user connected");
+  io.to(socket.id).emit("update-harmony", activeUsers);
 
   socket.on("join-harmony", (userData) => {
-    activeUsers.push({ id: socket.id, ...userData });
+    activeUsers.push({
+    id: socket.id,
+    username: userData.username,
+    lat: userData.lat,
+    lon: userData.lon,
+
+    freq: userData.freq,
+    timbre: userData.timbre,
+    pan: userData.pan,
+    reverb: userData.reverb,
+    filterFreq: userData.filterFreq
+  });
     io.emit("update-harmony", activeUsers);
   });
 

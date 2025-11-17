@@ -40,10 +40,15 @@
   let synth = null;
   let userMarker = null;
   const joinBtn = document.getElementById("joinBtn");
+  const historyBtn = document.getElementById("history-btn");
   const socket = io();
   let remoteSynths = {};
   let myLocation = { lat: null, lon: null };
-
+  if (historyBtn) {
+    historyBtn.addEventListener("click", () => {
+      window.location.href = "/archive";
+    });
+    }
   joinBtn.addEventListener("click", async () => {
     try {
       joinBtn.disabled = true;
@@ -82,7 +87,6 @@
         lat, lon,
         freq: profile.freq,
         timbre: profile.oscillator?.type || "sine",
-        pan: profile.pan,
         reverb: profile.reverb,
         filterFreq: profile.filterFreq
       });
@@ -107,7 +111,7 @@
 
     const filter = new Tone.Filter(profile.filterFreq, "lowpass");
     const reverb = new Tone.Reverb({ wet: profile.reverb, decay: 2 });
-    const pan = new Tone.Panner(profile.pan);
+    const pan = new Tone.Panner(0);
 
     synth.chain(filter, reverb, pan, Tone.Destination);
     synth.triggerAttack(profile.freq);

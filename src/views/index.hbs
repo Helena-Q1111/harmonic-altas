@@ -86,8 +86,6 @@
       const profile = data.profile;
       const weather = data.weather;
 
-      console.log("🎵 Loaded unified profile:", data);
-
       if (freqDisplay) {
         freqDisplay.textContent = `${profile.freq.toFixed(1)} Hz`;
       }
@@ -116,8 +114,6 @@
 
       synth.chain(filter, reverb, panner, Tone.Destination);
       synth.triggerAttack(profile.freq);
-
-      console.log("🎵 Playing:", profile.freq);
 
     } catch (err) {
       console.error("Failed to load sound profile:", err);

@@ -1,0 +1,116 @@
+<section class="flex flex-col items-center mt-8">
+
+  <h1 class="text-2xl font-light mb-4">Harmony Archive — 24h Playback</h1>
+
+  <div id="map" 
+       style="width: 80vw; height: 60vh; border-radius: 12px; margin-bottom: 2em;">
+  </div>
+
+  <div class="w-3/4 text-center">
+    <input id="timeSlider"
+           type="range"
+           min="0"
+           max="1440"
+           value="0"
+           style="width: 100%;">
+    <p class="text-gray-300 mt-2">
+      <span id="timeLabel">Loading...</span>
+    </p>
+  </div>
+
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+<script src="https://unpkg.com/tone@latest/build/Tone.js"></script>
+
+<script>
+const map = L.map("map").setView([40.7, -74.0], 3);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+
+const slider = document.getElementById("timeSlider");
+const timeLabel = document.getElementById("timeLabel");
+
+let markers = {};
+let synths = {};
+
+const now = Date.now();
+
+const limiter = new Tone.Limiter(-6).toDestination();
+const masterGain = new Tone.Gain(0.4);
+masterGain.connect(limiter);
+
+function playSound(id, profile) {
+  if (synths[id]) {
+    fadeOutAndDispose(id);
+  }
+
+  const synth = new Tone.Synth({
+    oscillator: { type: profile.sound.timbre },
+    envelope: { attack: 1, decay: 0.2, sustain: 0.8, release: 2 }
+  });
+
+  const filter = new Tone.Filter(profile.sound.filterFreq, "lowpass");
+  const reverb = new Tone.Reverb({ wet: profile.sound.reverb });
+  const localGain = new Tone.Gain(1);
+
+  synth.chain(filter, reverb, localGain, masterGain);
+
+  synth.triggerAttack(profile.sound.freq);
+
+  synths[id] = { synth, localGain };
+}
+
+function fadeOutAndDispose(id) {
+  const obj = synths[id];
+  if (!obj) return;
+
+  const { synth, localGain } = obj;
+
+  const now = Tone.now();
+  localGain.gain.cancelScheduledValues(now);
+  localGain.gain.setValueAtTime(localGain.gain.value, now);
+  localGain.gain.linearRampToValueAtTime(0, now + 1.5); 
+
+  setTimeout(() => {
+    synth.dispose();
+    localGain.dispose();
+  }, 500);
+
+  delete synths[id];
+}
+
+async function fetchTime(t) {
+  await Tone.start();
+
+  const minutesAgo = parseInt(t);
+  const targetTime = now - minutesAgo * 60 * 1000;
+
+  const from = targetTime - 3 * 60 * 1000;
+  const to = targetTime + 3 * 60 * 1000;
+
+  timeLabel.textContent = new Date(targetTime).toLocaleString();
+
+  const res = await fetch(`/api/archive?from=${from}&to=${to}`);
+  const data = await res.json();
+
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  markers = {};
+
+  Object.keys(synths).forEach(id => fadeOutAndDispose(id));
+
+  data.entries.forEach(entry => {
+    const m = L.circleMarker(
+      [entry.location.lat, entry.location.lon],
+      { radius: 8, color: "#fff", fillColor: "#888", fillOpacity: 0.8 }
+    ).addTo(map);
+
+    markers[entry._id] = m;
+
+    playSound(entry._id, entry);
+  });
+}
+
+slider.addEventListener("input", e => {
+  fetchTime(e.target.value);
+});
+</script>

@@ -139,7 +139,10 @@ app.get("/map", async (req, res) => {
 });
 
 
-app.get("/archive", (req, res) => res.render("archive", { title: "Archive" }));
+app.get("/archive", (req, res) => {
+  res.render("archive", { title: "Archive Harmony" });
+});
+
 
 app.get("/register", (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -237,6 +240,23 @@ app.get("/api/sound-profile", async (req, res) => {
   } catch (err) {
     console.error("sound-profile error:", err);
     res.status(500).json({ error: "failed to generate sound profile" });
+  }
+});
+
+app.get("/api/archive", async (req, res) => {
+  try {
+    const from = new Date(parseInt(req.query.from));
+    const to = new Date(parseInt(req.query.to));
+
+    const entries = await SoundProfile.find({
+      timestamp: { $gte: from, $lte: to }
+    }).lean();
+
+    res.json({ entries });
+
+  } catch (err) {
+    console.error("archive query error:", err);
+    res.status(500).json({ error: "archive query failed" });
   }
 });
 

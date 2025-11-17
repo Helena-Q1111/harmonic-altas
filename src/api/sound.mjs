@@ -34,14 +34,20 @@ function latLonToFreq(lat, lon) {
 
 
 function weatherCodeToOsc(code) {
-  if (code === 1000) return "sine"; // sunny
-  if ([1003, 1006, 1009].includes(code)) return "triangle"; // cloudy
-  if (code >= 1180 && code <= 1246) return "sawtooth"; // rainy
-  if (code >= 1210 && code <= 1264) return "square"; // snowy
-  if ([1030, 1135, 1147].includes(code)) return "sine2"; // foggy
-  if (code >= 1273 && code <= 1282) return "sawtooth"; // thunder
-  return "triangle";
+  if (code === 1000) return "fatsine"; // sunny
+  if ([1003, 1006, 1009].includes(code))
+    return "fattriangle"; // cloudy
+  if (code >= 1180 && code <= 1246)
+    return "fatsawtooth"; // rainy
+  if (code >= 1210 && code <= 1264)
+    return "pulse"; // snowy
+  if ([1030, 1135, 1147].includes(code))
+    return "fmsine"; // foggy
+  if (code >= 1273 && code <= 1282)
+    return "fatsawtooth"; // thunder
+  return "fattriangle";
 }
+
 
 function humidityToReverb(humidity) {
   return Math.min(1, humidity / 100 * 0.5); 

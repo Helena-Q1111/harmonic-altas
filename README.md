@@ -1,6 +1,3 @@
-The content below is an example project proposal / requirements document. Replace the text below the lines marked "__TODO__" with details specific to your project. Remove the "TODO" lines.
-
-
 # Harmonic Atlas
 
 ## Overview
@@ -142,7 +139,7 @@ GlobalSoundArchive document:
 2. [tone.js](https://tonejs.github.io/docs/15.1.22/index.html)
  – web-audio synthesis engine.
 
-3. [OpenWeatherAPI](https://openweathermap.org/api)
+3. [WeatherAPI](https://weatherapi.com) 
  – environmental data for sound mapping.
 
 4. [TailWind CSS](https://tailwindcss.com/)

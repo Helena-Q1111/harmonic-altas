@@ -7,23 +7,46 @@ class SoundProfileBuilder {
   }
 
   latLonToFreq(lat, lon) {
-    const { baseFreq, scale, octaveSpan, totalOctaves } = this;
-    let lonAbs = (lon + 180) % 360;
-    let segment = Math.floor(lonAbs / octaveSpan);
-    let inSegment = (lonAbs % octaveSpan) / octaveSpan;
-    if (segment % 2 === 1) inSegment = 1 - inSegment;
-    let octave = segment % totalOctaves;
-    const lonFracStr = Math.abs(lon).toString().split(".")[1] || "0";
-    const lonDigits = lonFracStr.slice(0, 6).padEnd(6, "0");
-    const lonVal = parseInt(lonDigits) || 0;
-    const degreeIndex = lonVal % 7;
-    const degree = scale[degreeIndex];
-    const jitterCents = Math.sin(lat * 10) * 10; 
+    const { baseFreq, scale, totalOctaves } = this;
 
-    octave += 2;
-    if (octave > totalOctaves) octave = totalOctaves;
-    const semitone = octave * 12 + degree;
-    const freq = baseFreq * Math.pow(2, (semitone * 100 + jitterCents) / 1200);
+    const unit = 1e-5;
+
+    // ----- 经度：只决定音名（scale 中的 0..6），采用三角波对称规律 -----
+    // 归一化到 [0,360)
+    const lonNorm = ((lon + 180) % 360 + 360) % 360;
+    const lonUnits = Math.floor(lonNorm / unit);
+    const degreeCycle = scale.length; // 7
+    let lonPos = lonUnits % (2 * degreeCycle);
+    if (lonPos > degreeCycle) lonPos = 2 * degreeCycle - lonPos; // 三角：0..6..0
+    const degreeIndex = Math.max(0, Math.min(degreeCycle - 1, lonPos)); // 0..6
+    const degree = scale[degreeIndex];
+
+    // ----- 纬度：只决定八度（每 unit 对应 1 八度），采用三角波并以纬度符号决定方向 -----
+    const latClamped = Math.max(-90, Math.min(90, lat));
+    const latAbs = Math.abs(latClamped);
+    const latUnits = Math.floor(latAbs / unit);
+    const latHalfCycle = Math.floor(90 / unit);
+    let latPos = latUnits % (2 * latHalfCycle);
+    if (latPos > latHalfCycle) latPos = 2 * latHalfCycle - latPos; // 三角：0..half..0
+    // 中心化并四舍五入为整八度偏移
+    const latCentered = latPos - latHalfCycle / 2;
+    let octavesFromLat = Math.round(latCentered);
+    octavesFromLat = (latClamped >= 0) ? octavesFromLat : -octavesFromLat;
+
+    // 限制八度范围，防止频率极端（可按需调整上限）
+    const maxOctaveLimit = Math.max(0, totalOctaves);
+    octavesFromLat = Math.max(-maxOctaveLimit, Math.min(maxOctaveLimit, octavesFromLat));
+
+    // 基础八度偏移（保持与原逻辑相近的基准）
+    const baseOctave = 2;
+    let finalOctave = baseOctave + octavesFromLat;
+    if (finalOctave < 0) finalOctave = 0;
+    if (finalOctave > totalOctaves) finalOctave = totalOctaves;
+
+    // 计算半音并转换为频率（经度只改变 degree，不改变 octave）
+    const semitone = finalOctave * 12 + degree;
+    const freq = baseFreq * Math.pow(2, semitone / 12);
+
     return Math.min(2093.0, Math.max(baseFreq, freq));
   }
 
